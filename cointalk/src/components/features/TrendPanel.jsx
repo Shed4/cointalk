@@ -1,0 +1,180 @@
+import { useEffect, useState } from "react";
+
+const day = (ms) => new Date(ms).toISOString().slice(0, 10);
+
+function fngColor(v) {
+  if (v < 25) return "#ef4444";
+  if (v < 45) return "#f97316";
+  if (v < 55) return "#eab308";
+  if (v < 75) return "#84cc16";
+  return "#22c55e";
+}
+
+function TrendChart({ data }) {
+  const W = 600, H = 260, L = 48, R = 32, T = 16, B = 28;
+
+  const prices = data.map((d) => d.price);
+  const min = Math.min(...prices);
+  const max = Math.max(...prices);
+  const pad = (max - min) * 0.1 || 1;
+  const lo = min - pad;
+  const hi = max + pad;
+
+  const x = (i) => L + (i / (data.length - 1)) * (W - L - R);
+  const yPrice = (v) => T + (1 - (v - lo) / (hi - lo)) * (H - T - B);
+  const yFng = (v) => T + (1 - v / 100) * (H - T - B);
+
+  const pricePath = data
+    .map((d, i) => `${i ? "L" : "M"}${x(i)},${yPrice(d.price)}`)
+    .join(" ");
+  const areaPath = `${pricePath} L${x(data.length - 1)},${H - B} L${x(0)},${H - B} Z`;
+
+  let started = false;
+  const fngPath = data
+    .map((d, i) => {
+      if (d.fng == null) {
+        started = false;
+        return "";
+      }
+      const cmd = started ? "L" : "M";
+      started = true;
+      return `${cmd}${x(i)},${yFng(d.fng)}`;
+    })
+    .join(" ");
+
+  const priceTicks = [0, 1, 2, 3].map((k) => lo + ((hi - lo) * k) / 3);
+  const mid = Math.floor(data.length / 2);
+
+  return (
+    <svg viewBox={`0 0 ${W} ${H}`} className="h-auto w-full" role="img">
+      {/* grid + left (price) axis */}
+      {priceTicks.map((v) => (
+        <g key={v}>
+          <line x1={L} x2={W - R} y1={yPrice(v)} y2={yPrice(v)} stroke="#292524" />
+          <text x={L - 6} y={yPrice(v) + 4} textAnchor="end" fontSize="11" fill="#78716c">
+            ${(v / 1000).toFixed(0)}k
+          </text>
+        </g>
+      ))}
+
+      {/* right (fear & greed) axis */}
+      {[0, 50, 100].map((v) => (
+        <text key={v} x={W - R + 6} y={yFng(v) + 4} fontSize="11" fill="#78716c">
+          {v}
+        </text>
+      ))}
+
+      {/* x labels */}
+      {[0, mid, data.length - 1].map((i, n) => (
+        <text
+          key={i}
+          x={x(i)}
+          y={H - 8}
+          fontSize="11"
+          fill="#78716c"
+          textAnchor={n === 0 ? "start" : n === 2 ? "end" : "middle"}
+        >
+          {data[i].date.slice(5)}
+        </text>
+      ))}
+
+      <path d={areaPath} fill="#f7931a" fillOpacity="0.15" />
+      <path d={pricePath} fill="none" stroke="#f7931a" strokeWidth="2" />
+      <path d={fngPath} fill="none" stroke="#a78bfa" strokeWidth="2" />
+    </svg>
+  );
+}
+
+function TrendPanel({ days = 30 }) {
+  const [data, setData] = useState([]);
+  const [today, setToday] = useState(null);
+  const [error, setError] = useState(false);
+
+  useEffect(() => {
+    async function load() {
+      try {
+        const [mkt, fng] = await Promise.all([
+          fetch(
+            `https://api.coingecko.com/api/v3/coins/bitcoin/market_chart?vs_currency=usd&days=${days}&interval=daily`
+          ).then((r) => r.json()),
+          fetch(`https://api.alternative.me/fng/?limit=${days}`).then((r) =>
+            r.json()
+          ),
+        ]);
+
+        const fngByDay = {};
+        fng.data.forEach((d) => {
+          fngByDay[day(Number(d.timestamp) * 1000)] = Number(d.value);
+        });
+
+        setData(
+          mkt.prices.map(([ts, price]) => ({
+            date: day(ts),
+            price: Math.round(price),
+            fng: fngByDay[day(ts)] ?? null,
+          }))
+        );
+        setToday({
+          value: Number(fng.data[0].value),
+          label: fng.data[0].value_classification,
+        });
+      } catch {
+        setError(true);
+      }
+    }
+    load();
+  }, [days]);
+
+  if (error)
+    return <p className="text-sm text-stone-500">Couldn't load market data.</p>;
+  if (!data.length) return <p className="text-sm text-stone-500">Loading…</p>;
+return (
+  <div className="flex w-full flex-col gap-[clamp(0.75rem,2vw,1rem)]">
+    {/* Trend chart (always on top) */}
+    <div className="rounded-xl border border-stone-800 p-[clamp(0.75rem,2.5vw,1rem)]">
+      <h2 className="mb-1 text-[clamp(0.75rem,2.2vw,0.875rem)] font-semibold text-white">
+        Market trend, last {days} days
+      </h2>
+      <div className="mb-2 flex gap-4 text-[clamp(0.65rem,1.9vw,0.75rem)] text-stone-400">
+        <span className="flex items-center gap-1.5">
+          <span className="h-2.5 w-2.5 rounded-sm bg-[#f7931a]" /> BTC price
+        </span>
+        <span className="flex items-center gap-1.5">
+          <span className="h-0.5 w-3 bg-[#a78bfa]" /> Fear and greed
+        </span>
+      </div>
+      <TrendChart data={data} />
+    </div>
+
+    {/* Fear and greed index (always below the chart) */}
+    <div className="rounded-xl border border-stone-800 p-[clamp(0.75rem,2.5vw,1rem)]">
+      <h2 className="text-[clamp(0.75rem,2.2vw,0.875rem)] font-semibold text-white">
+        Fear and greed today
+      </h2>
+      <p
+        className="mt-2 text-[clamp(2rem,7vw,3rem)] font-semibold tabular-nums leading-none"
+        style={{ color: fngColor(today.value) }}
+      >
+        {today.value}
+      </p>
+      <p className="mt-1 text-[clamp(0.75rem,2.2vw,0.875rem)] text-stone-400">
+        {today.label}
+      </p>
+      <div className="mt-3 h-2 w-full overflow-hidden rounded-full bg-stone-800">
+        <div
+          className="h-full rounded-full"
+          style={{ width: `${today.value}%`, background: fngColor(today.value) }}
+        />
+      </div>
+      <div className="mt-1 flex justify-between text-xs text-stone-500">
+        <span>Fear</span>
+        <span>Greed</span>
+      </div>
+      <p className="mt-2 text-xs text-stone-600">Source: Alternative.me</p>
+    </div>
+  </div>
+);
+ 
+}
+
+export default TrendPanel;
