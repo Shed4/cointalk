@@ -82,6 +82,7 @@ export default App; */
 
 import { useState, useRef, useEffect } from "react";
 import useCoins from "./hooks/useCoins";
+import useAirdrops from "./hooks/useAirdrops";
 import useDebounce from "./hooks/useDebounce";
 import Header from "./components/features/Header";
 import SearchBar from "./components/features/SearchBar";
@@ -89,7 +90,7 @@ import CurrencySelect from "./components/features/CurrencySelect";
 import CoinList from "./components/features/CoinList";
 import Button from "./components/ui/Button";
 import Spinner from "./components/ui/Spinner";
-
+import Airdrop from "./pages/Airdrop"
 const COIN_TABS = ["Cryptocurrencies", "RWA"];
 
 function App() {
@@ -101,6 +102,15 @@ function App() {
     activeTab,
     currency
   );
+
+  // Airdrops only load while their tab is open
+  const isAirdrop = activeTab === "Airdrops";
+  const airdropState = useAirdrops(isAirdrop);
+
+  // Header refresh/loading follow whichever tab is open
+  const active = isAirdrop
+    ? airdropState
+    : { loading, error, lastUpdated, refetch };
 
   const mainRef = useRef(null);
   const stickyRef = useRef(null);
@@ -127,16 +137,30 @@ function App() {
     setQuery("");
   };
 
-  const search = debouncedQuery.trim().toLowerCase();
+  /*const search = debouncedQuery.trim().toLowerCase();
   const filteredCoins = coins.filter(
     (coin) =>
       coin.name.toLowerCase().includes(search) ||
       coin.symbol?.toLowerCase().includes(search)
-  );
+  );*/
+  const search = debouncedQuery.trim().toLowerCase();
+const filteredCoins = (Array.isArray(coins) ? coins : []).filter(
+  (coin) =>
+    coin.name?.toLowerCase().includes(search) ||
+    coin.symbol?.toLowerCase().includes(search)
+);
 
   let content;
-  if (activeTab === "Airdrop") {
-    content = <p className="py-12 text-center text-white/60">Coming soon</p>;
+  if (isAirdrop) {
+    content = (
+      <Airdrop
+        airdrops={airdropState.airdrops}
+        loading={airdropState.loading}
+        error={airdropState.error}
+        refetch={airdropState.refetch}
+        query={debouncedQuery.trim()}
+      />
+    );
   } else if (loading) {
     content = (
       <div className="py-12">
@@ -176,21 +200,19 @@ function App() {
           className="sticky top-0 z-30 -mx-6 -mt-6 bg-black/95 px-6 pb-3 pt-6 backdrop-blur"
         >
           <Header
-            lastUpdated={lastUpdated}
-            loading={loading}
-            onRefresh={refetch}
+            lastUpdated={active.lastUpdated}
+            loading={active.loading}
+            onRefresh={active.refetch}
             activeTab={activeTab}
             onTabChange={handleTabChange}
           />
 
-          {activeTab !== "Airdrop" && (
-            <div className="mt-4 flex items-center gap-2">
-              <SearchBar value={query} onChange={setQuery} />
-              {showCurrency && (
-                <CurrencySelect value={currency} onChange={setCurrency} />
-              )}
-            </div>
-          )}
+          <div className="mt-4 flex items-center gap-2">
+            <SearchBar value={query} onChange={setQuery} />
+            {showCurrency && (
+              <CurrencySelect value={currency} onChange={setCurrency} />
+            )}
+          </div>
         </div>
 
         <div className="mt-4">{content}</div>

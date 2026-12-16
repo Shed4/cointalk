@@ -163,19 +163,19 @@ function CoinList({ coins, loading, error, activeTab, currency, onRetry }) {
   if (!showTrend) return list;
 
   // Cryptocurrencies tab: coins on the left, trend on the right
- 
  return (
-  <div className="grid w-full items-start gap-8 grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)] sm:gap-6 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
-    {/* Coins: left */}
+  <div className="grid w-full grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] lg:gap-8">
+    {/* Coins: top on mobile, left on desktop */}
     <div className="min-w-0">{list}</div>
 
-    {/* Trend + fear index: right, pinned while the coins scroll */}
-    <aside className="sticky top-[calc(var(--sticky-h,8rem)+1rem)] max-h-[calc(100vh-var(--sticky-h,8rem)-2rem)] min-w-0 overflow-y-auto">
-  <TrendPanel days={30} />
-</aside>
-
+    {/* Trend + fear index: below on mobile, pinned right on desktop */}
+    <aside className="min-w-0 lg:sticky lg:top-[calc(var(--sticky-h,8rem)+1rem)] lg:max-h-[calc(100vh-var(--sticky-h,8rem)-2rem)] lg:overflow-y-auto">
+      <TrendPanel days={30} />
+    </aside>
   </div>
 );
+ 
+
 }
 
 export default CoinList;
