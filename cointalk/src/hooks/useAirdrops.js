@@ -10,8 +10,7 @@ export default function useAirdrops(enabled = true) {
     setLoading(true);
     setError(null);
     try {
-     // const res = await fetch("/api/airdrops", { signal });
-      const res = await fetch("/airdrops.json", { signal });
+     const res = await fetch("/api/airdrops", { signal });
       if (!res.ok) throw new Error(`Request failed (${res.status})`);
       setAirdrops(await res.json());
       setLastUpdated(new Date());
