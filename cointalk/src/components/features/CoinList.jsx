@@ -141,7 +141,7 @@ function CoinList({ coins, loading, error, activeTab, currency, onRetry }) {
   const showTrend = activeTab === "Cryptocurrencies";
 
   const list = (
-    <ul className="w-full divide-y divide-stone-800">
+    <ul className="w-full">
       {coins.map((item, index) => {
         const rank = index + 1;
 
@@ -163,19 +163,17 @@ function CoinList({ coins, loading, error, activeTab, currency, onRetry }) {
   if (!showTrend) return list;
 
   // Cryptocurrencies tab: coins on the left, trend on the right
- return (
-  <div className="grid w-full grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] lg:gap-8">
-    {/* Coins: top on mobile, left on desktop */}
-    <div className="min-w-0">{list}</div>
+  return (
+    <div className="grid w-full grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] lg:gap-8">
+      {/* Coins: top on mobile, left on desktop */}
+      <div className="min-w-0">{list}</div>
 
-    {/* Trend + fear index: below on mobile, pinned right on desktop */}
-    <aside className="min-w-0 lg:sticky lg:top-[calc(var(--sticky-h,8rem)+1rem)] lg:max-h-[calc(100vh-var(--sticky-h,8rem)-2rem)] lg:overflow-y-auto">
-      <TrendPanel days={30} />
-    </aside>
-  </div>
-);
- 
-
+      {/* Trend + fear index: below on mobile, pinned right on desktop */}
+      <aside className="min-w-0 lg:sticky lg:top-[calc(var(--sticky-h,8rem)+1rem)] lg:max-h-[calc(100vh-var(--sticky-h,8rem)-2rem)] lg:overflow-y-auto">
+        <TrendPanel />
+      </aside>
+    </div>
+  );
 }
 
 export default CoinList;
